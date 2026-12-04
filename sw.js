@@ -1,12 +1,13 @@
-const CACHE_NAME = 'rynex-cache-v1';
+const CACHE_NAME = 'rynex-cache-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
-  './app.js',
+  './script.js',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './qr-dana.png'
 ];
 
 self.addEventListener('install', (event) => {

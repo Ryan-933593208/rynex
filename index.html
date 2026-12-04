@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RYNEX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="toast-box toast-hidden fixed top-14 left-0 right-0 z-50 flex justify-center px-4">
+    <div id="toastMsg" class="text-xs font-extrabold"></div>
+  </div>
+
+  <!-- Layar Kunci PIN -->
+  <div id="pinLockScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(2, 6, 23, 0.94); backdrop-filter: blur(10px);">
+    <div class="card-modern w-full max-w-sm rounded-3xl p-5 space-y-3.5 text-center anim-pop">
+      <p class="text-sm font-extrabold text-strong">RYNEX Terkunci</p>
+      <p class="text-xs text-muted">Masukkan PIN untuk membuka aplikasi.</p>
+      <input id="pinUnlockInput" type="password" inputmode="numeric" maxlength="12" placeholder="Masukkan PIN" class="rounded-xl px-3 py-2.5 text-sm text-center" />
+      <button type="button" onclick="unlockWithPin(this)" class="btn-primary w-full rounded-xl py-2.5 text-xs font-extrabold">
+        Buka Kunci
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Bar -->
+  <header class="top-bar sticky top-0 z-30 px-3.5 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="brand-wordmark text-lg sm:text-xl font-extrabold tracking-widest select-none">RYNEX</span>
+        <span id="todayDateBadge" class="date-subtle text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"></span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="setThemeMode('dark', this)" id="themeBtnDark" class="theme-mode-btn px-2.5 py-1 rounded-full text-[11px] font-extrabold">
+          Gelap
+        </button>
+        <button type="button" onclick="setThemeMode('light', this)" id="themeBtnLight" class="theme-mode-btn px-2.5 py-1 rounded-full text-[11px] font-extrabold">
+          Terang
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="max-w-xl mx-auto px-3.5 pt-3 space-y-3.5">
+    <!-- ==================== TAB BERANDA ==================== -->
+    <section id="tab-beranda" class="tab-panel space-y-3.5">
+      <!-- Ringkasan Bulan Ini -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="kpi-box rounded-2xl p-3">
+          <p class="text-[11px] text-muted font-bold">Jam Kerja Bulan Ini</p>
+          <p id="statMonthHours" class="text-base font-extrabold text-strong mt-0.5 tabular-nums">0.0 j</p>
+          <p id="statMonthDays" class="text-[11px] text-accent-cyan font-bold mt-0.5 tabular-nums">0 hari</p>
+        </div>
+        <div class="kpi-box rounded-2xl p-3">
+          <p class="text-[11px] text-muted font-bold">Lembur Bulan Ini</p>
+          <p id="statMonthOvertime" class="text-base font-extrabold text-accent-amber mt-0.5 tabular-nums">+0.0 j</p>
+          <p id="statOvertimeCount" class="text-[11px] text-muted font-bold mt-0.5 tabular-nums">0 sesi</p>
+        </div>
+      </div>
+
+      <!-- Form Catat Log Harian -->
+      <div class="card-modern rounded-3xl p-4 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="formTitle" class="text-sm font-extrabold text-strong">Catat Log Harian</h2>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="fillNormalDay(this)" class="btn-auto px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+              Isi Hari Biasa
+            </button>
+            <button type="button" onclick="duplicateLastLog(this)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+              Salin Log
+            </button>
+          </div>
+        </div>
+
+        <input type="hidden" id="editingId" value="" />
+
+        <!-- Tanggal & Tombol Hari Ini -->
+        <div class="space-y-1">
+          <label for="inputDate" class="block text-xs font-bold text-main">Tanggal Kerja</label>
+          <div class="flex items-center gap-2">
+            <input id="inputDate" type="date" onchange="onDateChange()" class="rounded-xl px-3 py-2 text-xs font-bold tabular-nums" />
+            <button type="button" onclick="setDateToToday(this)" title="Hari Ini" class="refresh-date-btn px-3 py-2 rounded-xl text-xs font-extrabold shrink-0">
+              ↻
+            </button>
+          </div>
+          <p id="duplicateDateNotice" class="hidden text-[11px] text-accent-amber font-bold"></p>
+        </div>
+
+        <!-- Status Kehadiran -->
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-main">Status</label>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-status="Hadir" onclick="selectStatus('Hadir', this)" class="status-pill text-xs font-extrabold">Hadir</button>
+            <button type="button" data-status="Izin" onclick="selectStatus('Izin', this)" class="status-pill text-xs font-extrabold">Izin</button>
+            <button type="button" data-status="Sakit" onclick="selectStatus('Sakit', this)" class="status-pill text-xs font-extrabold">Sakit</button>
+            <button type="button" data-status="Lembur" onclick="selectStatus('Lembur', this)" class="status-pill text-xs font-extrabold">Lembur</button>
+          </div>
+        </div>
+
+        <!-- Jam Masuk, Pulang & Istirahat -->
+        <div id="timeCalcBox" class="sub-box rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-main">Waktu &amp; Durasi</span>
+            <div class="flex items-center gap-1.5">
+              <span id="durationBadge" class="count-chip text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums">0j 00m</span>
+              <span id="overtimeBadge" class="overtime-chip hidden text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums"></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="space-y-1">
+              <label for="inputStart" class="block text-[11px] font-bold text-muted">Masuk</label>
+              <input id="inputStart" type="time" value="08:00" onchange="calculateDuration()" class="rounded-xl px-2.5 py-2 text-xs font-bold tabular-nums" />
+            </div>
+            <div class="space-y-1">
+              <label for="inputEnd" class="block text-[11px] font-bold text-muted">Pulang</label>
+              <input id="inputEnd" type="time" value="17:00" onchange="calculateDuration()" class="rounded-xl px-2.5 py-2 text-xs font-bold tabular-nums" />
+            </div>
+            <div class="space-y-1">
+              <label for="inputBreak" class="block text-[11px] font-bold text-muted">Istirahat (m)</label>
+              <input id="inputBreak" type="number" min="0" value="60" oninput="calculateDuration()" class="rounded-xl px-2.5 py-2 text-xs font-bold tabular-nums" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Lokasi + GPS -->
+        <div class="space-y-1">
+          <label for="inputLocation" class="block text-xs font-bold text-main">Lokasi Kerja</label>
+          <div class="relative">
+            <input id="inputLocation" type="text" placeholder="Contoh: Kantor / WFH / Proyek" class="rounded-xl px-3 py-2 text-xs" style="padding-right: 3.4rem;" />
+            <button type="button" onclick="detectLocation(this)" class="gps-chip text-[10px] font-extrabold">
+              GPS
+            </button>
+          </div>
+        </div>
+
+        <!-- Tag -->
+        <div class="space-y-1">
+          <label for="inputTags" class="block text-xs font-bold text-main">Tag (pisahkan koma)</label>
+          <input id="inputTags" type="text" placeholder="Contoh: operasional, laporan, tim" class="rounded-xl px-3 py-2 text-xs" />
+        </div>
+
+        <!-- Catatan -->
+        <div class="space-y-1">
+          <label for="inputNote" class="block text-xs font-bold text-main">Catatan Pekerjaan</label>
+          <textarea id="inputNote" rows="3" placeholder="Ringkasan pekerjaan atau kendala hari ini..." class="rounded-xl px-3 py-2 text-xs"></textarea>
+        </div>
+
+        <!-- Biaya / Reimburse -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label for="inputExpense" class="block text-xs font-bold text-main">Biaya / Reimburse (Rp)</label>
+            <input id="inputExpense" type="number" min="0" placeholder="0" class="rounded-xl px-3 py-2 text-xs tabular-nums" />
+          </div>
+          <div class="space-y-1">
+            <label for="inputExpenseNote" class="block text-xs font-bold text-main">Keterangan Biaya</label>
+            <input id="inputExpenseNote" type="text" placeholder="Contoh: Parkir / Konsumsi" class="rounded-xl px-3 py-2 text-xs" />
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Form -->
+        <div class="flex items-center gap-2 pt-1">
+          <button type="button" onclick="resetForm(this)" class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold">
+            Reset
+          </button>
+          <button id="saveLogBtn" type="button" onclick="saveLog(this)" class="btn-primary flex-1 py-2.5 rounded-xl text-xs font-extrabold">
+            <span id="saveBtnLabel">Simpan Log Absensi</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB REKAP ==================== -->
+    <section id="tab-rekap" class="tab-panel hidden space-y-3.5">
+      <!-- Rekap Bulanan -->
+      <div class="card-modern rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-strong">Rekap Bulanan</h2>
+          <button type="button" onclick="copyRekapText(this)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+            Salin Rekap
+          </button>
+        </div>
+
+        <input id="rekapMonth" type="month" onchange="renderRekap()" class="rounded-xl px-3 py-2 text-xs font-bold tabular-nums" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="kpi-box rounded-2xl p-3">
+            <p class="text-[11px] text-muted font-bold">Total Jam Bersih</p>
+            <p id="rekapTotalHours" class="text-base font-extrabold text-strong mt-0.5 tabular-nums">0.0 Jam</p>
+            <p id="rekapAvgHours" class="text-[11px] text-muted font-bold mt-0.5 tabular-nums">Rata-rata 0.0 jam/hari aktif</p>
+          </div>
+          <div class="kpi-box rounded-2xl p-3">
+            <p class="text-[11px] text-muted font-bold">Akumulasi Lembur</p>
+            <p id="rekapOvertimeHours" class="text-base font-extrabold text-accent-amber mt-0.5 tabular-nums">+0.0 Jam</p>
+            <p id="rekapExpenseTotal" class="text-[11px] text-accent-emerald font-bold mt-0.5 tabular-nums">Reimburse: Rp 0</p>
+          </div>
+        </div>
+
+        <div id="rekapStatusBreakdown" class="sub-box rounded-2xl p-3 space-y-2.5"></div>
+        <p id="rekapNarrative" class="text-xs text-muted leading-relaxed"></p>
+      </div>
+
+      <!-- Bukti Foto -->
+      <div class="card-modern rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-strong">Bukti Foto</h2>
+          <span id="rekapPhotoCountBadge" class="count-chip text-[10px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums">0 Foto</span>
+        </div>
+
+        <label class="upload-trigger rounded-2xl py-2.5 px-3 text-xs font-extrabold cursor-pointer flex items-center justify-center">
+          <span>+ Galeri / Tambahkan Foto</span>
+          <input type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden" />
+        </label>
+
+        <label class="flex items-center gap-2 text-xs font-bold text-main cursor-pointer">
+          <input id="watermarkCheck" type="checkbox" checked />
+          <span>Sertakan Watermark Tanggal &amp; Waktu</span>
+        </label>
+
+        <div id="photoPreviewGrid" class="grid grid-cols-3 gap-2"></div>
+
+        <div class="pt-2 border-t border-hairline space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-strong">Semua Foto Bukti Tersimpan</span>
+            <button id="toggleGalleryBtn" type="button" onclick="toggleAllPhotosGallery(this)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+              Tampilkan Semua
+            </button>
+          </div>
+          <div id="allPhotosGallery" class="hidden grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Riwayat Log -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <h2 class="text-sm font-extrabold text-strong">Riwayat Log</h2>
+          <span id="historyTotalBadge" class="count-chip text-[10px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums">0 Log</span>
+        </div>
+
+        <div class="search-wrap">
+          <span class="search-glyph text-xs text-muted">🔍</span>
+          <input id="searchInput" type="text" oninput="renderHistory()" placeholder="Cari tanggal, lokasi, tag, atau catatan..." class="search-input rounded-xl py-2 pr-3 text-xs" />
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-filter="ALL" onclick="setHistoryFilter('ALL', this)" class="filter-pill text-xs font-extrabold">Semua</button>
+          <button type="button" data-filter="Hadir" onclick="setHistoryFilter('Hadir', this)" class="filter-pill text-xs font-extrabold">Hadir</button>
+          <button type="button" data-filter="Izin" onclick="setHistoryFilter('Izin', this)" class="filter-pill text-xs font-extrabold">Izin</button>
+          <button type="button" data-filter="Sakit" onclick="setHistoryFilter('Sakit', this)" class="filter-pill text-xs font-extrabold">Sakit</button>
+          <button type="button" data-filter="Lembur" onclick="setHistoryFilter('Lembur', this)" class="filter-pill text-xs font-extrabold">Lembur</button>
+          <button type="button" data-filter="PHOTO" onclick="setHistoryFilter('PHOTO', this)" class="filter-pill text-xs font-extrabold">Berfoto</button>
+        </div>
+
+        <div id="historyList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB MEMO ==================== -->
+    <section id="tab-memo" class="tab-panel hidden space-y-3.5">
+      <div class="card-modern rounded-3xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold text-strong">Catatan Cepat / Memo</h2>
+        <input type="hidden" id="memoEditingId" value="" />
+        <input id="memoTitleInput" type="text" placeholder="Judul memo..." class="rounded-xl px-3 py-2 text-xs font-bold" />
+        <textarea id="memoBodyInput" rows="3" placeholder="Tulis memo atau pengingat singkat..." class="rounded-xl px-3 py-2 text-xs"></textarea>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetMemoForm(this)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold">
+            Batal
+          </button>
+          <button id="memoSaveBtn" type="button" onclick="saveMemo(this)" class="btn-primary flex-1 py-2 rounded-xl text-xs font-extrabold">
+            Simpan Memo
+          </button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-glyph text-xs text-muted">🔍</span>
+        <input id="memoSearchInput" type="text" oninput="renderMemos()" placeholder="Cari memo..." class="search-input rounded-xl py-2 pr-3 text-xs" />
+      </div>
+
+      <div id="memoList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB WAWASAN ==================== -->
+    <section id="tab-wawasan" class="tab-panel hidden space-y-3.5">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="kpi-box rounded-2xl p-3.5">
+          <p class="text-[11px] text-muted font-bold">Tingkat Kehadiran</p>
+          <p id="insightAttendanceRate" class="text-lg font-extrabold text-accent-emerald mt-0.5 tabular-nums">0%</p>
+          <p id="insightAttendanceSub" class="text-[11px] text-muted font-bold mt-0.5 tabular-nums">0 dari 0 log</p>
+        </div>
+        <div class="kpi-box rounded-2xl p-3.5">
+          <p class="text-[11px] text-muted font-bold">Lembur Tertinggi</p>
+          <p id="insightMaxOvertime" class="text-lg font-extrabold text-accent-amber mt-0.5 tabular-nums">0.0 j</p>
+          <p id="insightMaxOvertimeDate" class="text-[11px] text-muted font-bold mt-0.5">Belum ada lembur</p>
+        </div>
+      </div>
+
+      <div class="card-modern rounded-3xl p-4 space-y-2.5">
+        <h2 class="text-sm font-extrabold text-strong">Ringkasan Aktivitas</h2>
+        <p id="insightTopLocation" class="sub-box p-3 rounded-2xl text-xs font-bold text-main">Lokasi utama: Belum tercatat</p>
+        <p id="insightWeeklySummary" class="sub-box p-3 rounded-2xl text-xs font-bold text-main tabular-nums">Akumulasi 7 hari terakhir: 0.0 jam</p>
+      </div>
+
+      <div class="card-modern rounded-3xl p-4 space-y-2.5">
+        <h2 class="text-sm font-extrabold text-strong">Rekomendasi &amp; Catatan</h2>
+        <div id="insightRecommendations" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB SAYA ==================== -->
+    <section id="tab-saya" class="tab-panel hidden space-y-3.5">
+      <!-- Header Profil & Tombol Pengaturan -->
+      <div class="card-modern rounded-3xl p-4 flex items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <h2 id="sayaGreetingTitle" class="text-sm font-extrabold text-strong">Akun &amp; Pengaturan</h2>
+          <p id="sayaGreetingSub" class="text-[11px] text-muted">Ketuk ikon pengaturan untuk membuka menu pengaturan</p>
+        </div>
+        <button id="openSettingsGearBtn" type="button" onclick="toggleSettingsDrawer(this)" aria-label="Pengaturan" class="gear-trigger w-11 h-11 rounded-2xl text-base font-extrabold shrink-0">
+          ⚙
+        </button>
+      </div>
+
+      <!-- Asisten Chat RYAN -->
+      <div class="ryan-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="ryan-badge text-[10px] font-extrabold px-2.5 py-1 rounded-full">RYAN</span>
+            <h2 class="text-sm font-extrabold text-strong">Asisten RYNEX</h2>
+          </div>
+          <button type="button" onclick="openRyanChat(this)" class="btn-primary px-3 py-1.5 rounded-xl text-xs font-extrabold">
+            Buka Chat
+          </button>
+        </div>
+        <p class="text-xs text-muted leading-relaxed">
+          Tanyakan seputar cara mencatat log harian, rekap bulanan, bukti foto, wawasan, atau pengaturan di RYNEX.
+        </p>
+      </div>
+
+      <!-- Saweria & Apresiasi Sukarela -->
+      <div class="card-modern rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-strong">Apresiasi &amp; Dukungan</h2>
+          <span class="saweria-pill text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">Sukarela</span>
+        </div>
+
+        <p class="text-xs text-muted leading-relaxed">
+          Fitur ini disediakan bukan untuk meminta-minta ataupun mengemis, melainkan sekadar wadah apresiasi sukarela bagi siapa saja yang merasa terbantu oleh RYNEX dan ingin ikut mendukung pengembangan aplikasi ini secara mandiri.
+        </p>
+
+        <button id="toggleSaweriaQrBtn" type="button" onclick="toggleSaweriaQr(this)" class="btn-dana-toggle w-full py-2.5 rounded-2xl text-xs font-extrabold">
+          Buka QR
+        </button>
+
+        <div id="saweriaQrPanel" class="hidden dana-card rounded-3xl p-4 space-y-3.5 text-center anim-pop">
+          <div class="flex justify-center">
+            <span class="dana-badge text-[10px] font-extrabold px-3 py-1 rounded-full tracking-widest">
+              SAWERIA · QR DANA
+            </span>
+          </div>
+
+          <div class="space-y-0.5">
+            <p class="text-sm font-extrabold text-white">RYAN PERMANA</p>
+            <p class="text-xs text-slate-200">Scan QR ini bila berkenan memberi apresiasi</p>
+          </div>
+
+          <div class="dana-qr-box w-48 h-48 mx-auto p-2.5 rounded-2xl flex items-center justify-center">
+            <img src="./qr-dana.png" alt="QR DANA Ryan Permana" class="w-full h-full object-contain rounded-xl" />
+          </div>
+
+          <button type="button" onclick="saveSaweriaQr(this)" class="btn-dana w-full py-2.5 rounded-2xl text-xs font-extrabold">
+            Simpan
+          </button>
+
+          <div id="saweriaProofBox" class="hidden saweria-proof-panel rounded-2xl p-3.5 space-y-3 text-left">
+            <p class="text-xs font-extrabold text-white">Kirim Bukti Transaksi</p>
+            <p class="text-[11px] text-slate-200 leading-relaxed">
+              Pilih foto/screenshot bukti transaksi untuk dikirim langsung ke pengelola. Bukti tidak akan ditampilkan kembali di layar ini.
+            </p>
+            <form onsubmit="submitSaweriaProof(event)" class="space-y-2.5">
+              <input id="saweriaSenderName" type="text" placeholder="Nama / inisial pengirim (opsional)" class="rounded-xl px-3 py-2 text-xs" />
+              <label for="saweriaProofFile" id="saweriaFileLabel" class="saweria-file-picker rounded-xl py-2.5 px-3 text-xs font-extrabold cursor-pointer flex items-center justify-center text-center">
+                Pilih Foto Bukti Transaksi
+              </label>
+              <input id="saweriaProofFile" type="file" accept="image/*" onchange="onSaweriaFilePicked(event)" class="hidden" />
+              <button id="saweriaSubmitProofBtn" type="submit" class="btn-primary w-full py-2.5 rounded-2xl text-xs font-extrabold">
+                KIRIM FOTO
+              </button>
+            </form>
+          </div>
+
+          <div id="saweriaThankYouBox" class="hidden saweria-thanks-card rounded-2xl p-4 space-y-2 text-center anim-pop">
+            <svg viewBox="0 0 140 120" class="w-28 h-28 mx-auto" aria-hidden="true">
+              <path class="cartoon-heart-left" d="M41 48 C41 42, 32 42, 32 48 C32 53, 41 58, 41 58 C41 58, 50 53, 50 48 C50 42, 41 42, 41 48 Z" fill="#fb7185" />
+              <path class="cartoon-heart-right" d="M101 42 C101 36, 92 36, 92 42 C92 47, 101 52, 101 52 C101 52, 110 47, 110 42 C110 36, 101 36, 101 42 Z" fill="#34d399" />
+              <g class="cartoon-body-group">
+                <ellipse cx="70" cy="92" rx="22" ry="18" fill="#6366f1" />
+                <circle cx="70" cy="64" r="18" fill="#fde68a" />
+                <path d="M53 60 C55 45, 85 45, 87 60 C82 54, 58 54, 53 60 Z" fill="#1e293b" />
+                <path d="M60 65 Q63 68 66 65" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                <path d="M74 65 Q77 68 80 65" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                <path d="M66 72 Q70 76 74 72" stroke="#0f172a" stroke-width="2.2" fill="none" stroke-linecap="round" />
+              </g>
+            </svg>
+            <p class="text-sm font-extrabold text-white">Terima Kasih Banyak!</p>
+            <p class="text-xs text-slate-200 leading-relaxed">
+              Dukungan dan apresiasi kamu sangat berarti untuk pengembangan RYNEX.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Laci Pengaturan -->
+      <div id="settingsDrawer" class="hidden space-y-3.5 anim-pop">
+        <!-- Profil -->
+        <div class="card-modern rounded-3xl p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-strong">Profil</h3>
+          <div class="space-y-2">
+            <input id="profileName" type="text" placeholder="Nama lengkap / panggilan" class="rounded-xl px-3 py-2 text-xs" />
+            <input id="profileRole" type="text" placeholder="Posisi / peran" class="rounded-xl px-3 py-2 text-xs" />
+            <input id="profileDefaultLocation" type="text" placeholder="Lokasi kerja bawaan" class="rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <button type="button" onclick="saveProfileSettings(this)" class="btn-primary w-full py-2.5 rounded-xl text-xs font-extrabold">
+            Simpan Profil
+          </button>
+        </div>
+
+        <!-- Keamanan PIN -->
+        <div class="card-modern rounded-3xl p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-strong">Keamanan &amp; PIN</h3>
+          <label class="flex items-center gap-2 text-xs font-bold text-main cursor-pointer">
+            <input id="securityPinEnabled" type="checkbox" />
+            <span>Aktifkan Kunci PIN saat Membuka Aplikasi</span>
+          </label>
+          <input id="securityPinCode" type="password" inputmode="numeric" maxlength="12" placeholder="Kode PIN (minimal 4 digit)" class="rounded-xl px-3 py-2 text-xs" />
+          <label class="flex items-center gap-2 text-xs font-bold text-main cursor-pointer">
+            <input id="securityConfirmDelete" type="checkbox" checked />
+            <span>Minta Konfirmasi Sebelum Menghapus Data</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="lockNowWithPin(this)" class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold">
+              Kunci Sekarang
+            </button>
+            <button type="button" onclick="saveSecuritySettings(this)" class="btn-primary flex-1 py-2.5 rounded-xl text-xs font-extrabold">
+              Simpan Keamanan
+            </button>
+          </div>
+        </div>
+
+        <!-- Notifikasi & Jam Normal -->
+        <div class="card-modern rounded-3xl p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-strong">Notifikasi &amp; Jam Kerja Normal</h3>
+          <label class="flex items-center gap-2 text-xs font-bold text-main cursor-pointer">
+            <input id="notifDailyEnabled" type="checkbox" />
+            <span>Aktifkan Pengingat Harian</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="space-y-1">
+              <label for="notifRemindTime" class="block text-[11px] font-bold text-muted">Jam Pengingat</label>
+              <input id="notifRemindTime" type="time" value="17:05" class="rounded-xl px-3 py-2 text-xs font-bold tabular-nums" />
+            </div>
+            <div class="space-y-1">
+              <label for="notifNormalHours" class="block text-[11px] font-bold text-muted">Jam Normal / Hari</label>
+              <input id="notifNormalHours" type="number" min="1" max="16" value="8" class="rounded-xl px-3 py-2 text-xs font-bold tabular-nums" />
+            </div>
+          </div>
+          <p id="notifPermissionStatus" class="text-[11px] text-muted"></p>
+          <button type="button" onclick="saveNotificationSettings(this)" class="btn-primary w-full py-2.5 rounded-xl text-xs font-extrabold">
+            Simpan Notifikasi
+          </button>
+        </div>
+
+        <!-- Backup & Pulihkan -->
+        <div class="card-modern rounded-3xl p-4 space-y-3">
+          <h3 class="text-sm font-extrabold text-strong">Backup &amp; Ekspor Data</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="exportBackupJson(this)" class="py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              Backup JSON
+            </button>
+            <button type="button" onclick="exportLogsCsv(this)" class="py-2.5 px-3 rounded-xl text-xs font-extrabold">
+              Ekspor CSV
+            </button>
+          </div>
+          <label class="upload-trigger rounded-xl py-2.5 px-3 text-xs font-extrabold cursor-pointer flex items-center justify-center">
+            <span>Pulihkan dari File Backup JSON</span>
+            <input type="file" accept="application/json,.json" onchange="importBackupJson(event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Zona Bahaya -->
+        <div class="card-modern danger-card rounded-3xl p-4 space-y-2.5">
+          <h3 class="text-sm font-extrabold text-accent-rose">Hapus Semua Data</h3>
+          <p class="text-xs text-muted leading-relaxed">
+            Menghapus seluruh log, bukti foto, memo, dan pengaturan yang tersimpan di browser ini.
+          </p>
+          <button type="button" onclick="deleteAllAppData(this)" class="btn-danger w-full py-2.5 rounded-xl text-xs font-extrabold">
+            Hapus Semua Data
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Chat RYAN -->
+  <div id="ryanChatModal" class="hidden fixed inset-0 z-50 flex-col">
+    <div class="wa-header px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="closeRyanChat(this)" class="px-2.5 py-1 rounded-xl text-xs font-extrabold">
+          ←
+        </button>
+        <div>
+          <p class="text-xs font-extrabold text-strong">RYAN</p>
+          <p class="text-[10px] text-muted">Asisten Aplikasi RYNEX</p>
+        </div>
+      </div>
+      <button type="button" onclick="resetRyanChat(this)" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold">
+        Reset
+      </button>
+    </div>
+
+    <div id="ryanChatMessages" class="wa-body flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
+
+    <form onsubmit="sendRyanMessage(event)" class="wa-footer p-2.5 flex items-center gap-2 shrink-0">
+      <input id="ryanChatInput" type="text" placeholder="Ketik pertanyaan seputar RYNEX..." class="rounded-full px-3.5 py-2 text-xs" />
+      <button type="submit" class="btn-primary px-4 py-2 rounded-full text-xs font-extrabold shrink-0">
+        Kirim
+      </button>
+    </form>
+  </div>
+
+  <!-- Modal Lightbox Foto -->
+  <div id="photoModal" onclick="closePhotoModal(event)" class="hidden fixed inset-0 z-50 flex-col items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="w-full max-w-lg space-y-2.5 text-center anim-pop">
+      <img id="modalImage" src="" alt="Pratinjau Foto" class="w-full object-contain rounded-2xl mx-auto" />
+      <p id="modalCaption" class="text-xs font-bold text-white"></p>
+      <button type="button" onclick="closePhotoModal()" class="px-4 py-2 rounded-xl text-xs font-extrabold">
+        Tutup
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Bar 5-Tab -->
+  <nav class="bottom-dock fixed bottom-0 left-0 right-0 z-40 px-2 pt-1 pb-0.5">
+    <div class="max-w-xl mx-auto grid grid-cols-5 items-end text-center">
+      <button id="nav-memo" type="button" onclick="switchTab('memo', this)" class="dock-item flex flex-col items-center justify-center gap-0.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+        <span class="text-[10px] font-extrabold">Memo</span>
+      </button>
+
+      <button id="nav-rekap" type="button" onclick="switchTab('rekap', this)" class="dock-item flex flex-col items-center justify-center gap-0.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+        <span class="text-[10px] font-extrabold">Rekap</span>
+      </button>
+
+      <button id="nav-beranda" type="button" onclick="switchTab('beranda', this)" class="dock-center flex flex-col items-center justify-center gap-0.5 -mt-5">
+        <span id="nav-beranda-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+          </svg>
+        </span>
+        <span class="text-[10px] font-extrabold">Beranda</span>
+      </button>
+
+      <button id="nav-wawasan" type="button" onclick="switchTab('wawasan', this)" class="dock-item flex flex-col items-center justify-center gap-0.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+        <span class="text-[10px] font-extrabold">Wawasan</span>
+      </button>
+
+      <button id="nav-saya" type="button" onclick="switchTab('saya', this)" class="dock-item flex flex-col items-center justify-center gap-0.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span class="text-[10px] font-extrabold">Saya</span>
+      </button>
+    </div>
+  </nav>
+
+  <script src="./script.js"></script>
+</body>
+</html>
